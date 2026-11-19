@@ -136,8 +136,7 @@ function EditableImage({
   );
 }
 
-const pill =
-  "rounded-full border-2 border-paper/40 px-4 py-2 text-sm font-bold transition-colors hover:bg-paper hover:text-ink disabled:opacity-40";
+const pill = "btn-ghost px-4 py-2 text-sm";
 
 /** Panel "Hias foto": tambah teks atau stiker, lalu atur ukuran, putaran, dan warna yang sedang dipilih. */
 function OverlayPanel({
@@ -167,7 +166,7 @@ function OverlayPanel({
   };
 
   return (
-    <div className="flex w-full max-w-xl flex-col gap-4 rounded-2xl bg-curtain-deep/70 p-4">
+    <div className="panel flex w-full max-w-xl flex-col gap-4 rounded-3xl p-4 sm:p-5">
       <div className="flex flex-col gap-2">
         <span className="text-sm font-bold text-paper/90">Tambah teks</span>
         <form
@@ -186,7 +185,7 @@ function OverlayPanel({
             maxLength={TEXT_MAX}
             placeholder="Tulis sesuatu…"
             aria-label="Teks baru"
-            className="min-w-0 flex-1 rounded-full border-2 border-paper/30 bg-curtain px-4 py-2 text-base text-paper focus:border-flash focus:outline-none"
+            className="min-w-0 flex-1 rounded-full border-[1.5px] border-paper/25 bg-ink/40 px-4 py-2 text-base text-paper focus:border-flash focus:outline-none"
           />
           <button type="submit" disabled={!draft.trim() || full} className={pill}>
             Tambah
@@ -205,7 +204,7 @@ function OverlayPanel({
               onClick={() => add(makeStickerOverlay(activeImage, st.id))}
               aria-label={`Stiker ${st.label}`}
               title={st.label}
-              className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border-2 border-paper/25 bg-paper/10 p-2 transition-colors hover:border-paper disabled:opacity-40"
+              className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border-[1.5px] border-paper/15 bg-paper/5 p-2 transition-all hover:-translate-y-0.5 hover:border-flash/60 disabled:opacity-40"
             >
               {st.path ? (
                 <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
@@ -233,7 +232,7 @@ function OverlayPanel({
                 onChange={(e) => patch({ text: e.target.value.slice(0, TEXT_MAX) })}
                 maxLength={TEXT_MAX}
                 aria-label="Ubah teks"
-                className="w-full rounded-full border-2 border-paper/30 bg-curtain px-4 py-2 text-base text-paper focus:border-flash focus:outline-none"
+                className="w-full rounded-full border-[1.5px] border-paper/25 bg-ink/40 px-4 py-2 text-base text-paper focus:border-flash focus:outline-none"
               />
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Warna teks">
                 {TEXT_COLORS.map((c) => (
@@ -330,7 +329,7 @@ export function ResultGallery({ images, zipName, onSaved, overlays = [], canEdit
         setEditing((v) => !v);
         setSelectedId(null);
       }}
-      className={`${pill} ${editing ? "border-flash bg-flash text-ink" : ""}`}
+      className={`${pill} ${editing ? "border-flash bg-flash/15 text-[#ffe2a0]" : ""}`}
     >
       {editing ? "Selesai menghias" : "Hias foto: teks & stiker"}
     </button>
@@ -353,17 +352,25 @@ export function ResultGallery({ images, zipName, onSaved, overlays = [], canEdit
     const [img] = images;
     return (
       <div className="flex w-full flex-col items-center gap-5">
+        <div className="flex w-fit max-w-full flex-col items-center">
+          <PrintSlot />
+          <div className="-mt-3">
         <EditableImage
           img={img}
           index={0}
-          className="max-h-[75vh] w-auto max-w-full shadow-[0_30px_60px_-20px_rgb(0_0_0/0.55)]"
+          className="animate-print max-h-[75vh] w-auto max-w-full shadow-[0_30px_60px_-20px_rgb(0_0_0/0.7)]"
           {...shared}
         />
-        {editToggle}
+          </div>
+        </div>
+        <div className="flex w-full flex-wrap items-center justify-center gap-2">
+          <a href={img.url} download={img.name} onClick={() => onSaved?.([img.name])} className={PRIMARY}>
+            <DownloadGlyph />
+            Unduh strip
+          </a>
+          {editToggle}
+        </div>
         {panel}
-        <a href={img.url} download={img.name} onClick={() => onSaved?.([img.name])} className={PRIMARY}>
-          Unduh strip
-        </a>
       </div>
     );
   }
@@ -373,17 +380,22 @@ export function ResultGallery({ images, zipName, onSaved, overlays = [], canEdit
       <ul className="grid w-full gap-6 sm:grid-cols-2">
         {images.map((img, i) => (
           <li key={img.name} className="flex flex-col items-center gap-3">
+            <div className="flex w-fit max-w-full flex-col items-center">
+            <PrintSlot />
+            <div className="-mt-3">
             <EditableImage
               img={img}
               index={i}
-              className="max-h-[70vh] w-auto max-w-full shadow-[0_24px_48px_-20px_rgb(0_0_0/0.55)]"
+              className="animate-print max-h-[70vh] w-auto max-w-full shadow-[0_24px_48px_-20px_rgb(0_0_0/0.7)]"
               {...shared}
             />
+            </div>
+            </div>
             <a
               href={img.url}
               download={img.name}
               onClick={() => onSaved?.([img.name])}
-              className="rounded-full border-2 border-paper px-5 py-2.5 text-sm font-bold transition-colors hover:bg-paper hover:text-ink"
+              className="btn-ghost px-5 py-2.5 text-sm"
             >
               Unduh {img.label.toLowerCase()}
             </a>
@@ -399,5 +411,24 @@ export function ResultGallery({ images, zipName, onSaved, overlays = [], canEdit
   );
 }
 
-const PRIMARY =
-  "block w-full max-w-xs rounded-full bg-flash px-7 py-3.5 text-center font-bold text-ink shadow-[0_5px_0_0_var(--color-curtain-deep)] sm:w-auto";
+const PRIMARY = "btn-gold w-full max-w-xs px-7 py-3.5 sm:w-auto";
+
+/** Slot mesin tempat hasil foto keluar. */
+function PrintSlot() {
+  return (
+    <div
+      className="relative z-10 h-6 w-[calc(100%+1.25rem)] max-w-[calc(100vw-1rem)] rounded-full bg-[linear-gradient(180deg,#0e0307,#2a0a17)] shadow-[inset_0_5px_10px_rgb(0_0_0/0.9),0_1px_0_rgb(255_198_69/0.25),0_10px_30px_-12px_rgb(0_0_0/0.9)]"
+      aria-hidden="true"
+    >
+      <span className="absolute inset-x-6 top-2 h-1.5 rounded-full bg-black shadow-[0_1px_0_rgb(255_198_69/0.3)]" />
+    </div>
+  );
+}
+
+function DownloadGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
+  );
+}

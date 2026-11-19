@@ -28,7 +28,22 @@ import {
   type FilterId,
 } from "@/lib/types";
 import { Brand } from "./Brand";
-import { CameraSwitchIcon, ChevronIcon, MicIcon, MicOffIcon, ShareIcon } from "./Icons";
+import {
+  CameraIcon,
+  CameraSwitchIcon,
+  CopyIcon,
+  FrameIcon,
+  ImageIcon,
+  MicIcon,
+  MicOffIcon,
+  PaletteIcon,
+  RetakeIcon,
+  ShareIcon,
+  SlidersIcon,
+  SparkleIcon,
+} from "./Icons";
+import { EffectThumb } from "./EffectThumb";
+import { Marquee } from "./Marquee";
 import { ClipPanel } from "./ClipPanel";
 import { DecorTile } from "./DecorTile";
 import { FramePicker } from "./FramePicker";
@@ -38,6 +53,15 @@ import { VideoTile } from "./VideoTile";
 type Phase = "idle" | "shooting" | "review";
 type Session = { order: string[]; shots: number };
 type Photos = Map<string, (Blob | null)[]>;
+type PanelTab = "efek" | "foto" | "bingkai" | "filter" | "latar" | "info";
+
+/** Gambar contoh untuk pratinjau filter sebelum kamera menyala. */
+const FILTER_SAMPLE =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd6ff"/><stop offset="1" stop-color="#ffb36b"/></linearGradient></defs><rect width="160" height="120" fill="url(#g)"/><circle cx="126" cy="26" r="14" fill="#fff3b0"/><path d="M0 92q40-16 80 0t80 0v28H0z" fill="#3fa36b"/><circle cx="80" cy="56" r="20" fill="#f2c6a0"/><path d="M48 120c2-22 15-32 32-32s30 10 32 32z" fill="#ff5d8f"/><circle cx="73" cy="54" r="2.4" fill="#2a1633"/><circle cx="87" cy="54" r="2.4" fill="#2a1633"/><path d="M72 63q8 7 16 0" stroke="#2a1633" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+  );
+
 /** Frame rekaman gerak: peserta → jepretan → nomor frame. */
 type Clips = Map<string, (Blob | undefined)[][]>;
 
@@ -370,6 +394,7 @@ export function Booth({
       faceJobsRef.current = new Set();
       setTimedOut(false);
       setResults(revokeAll);
+      setFlashKey(0);
       setPhase("shooting");
 
       try {
@@ -423,6 +448,7 @@ export function Booth({
       setGifs(revokeAll);
       setTimedOut(false);
       setResults(revokeAll);
+      setFlashKey(0);
       setPhase("shooting");
 
       try {
@@ -893,6 +919,51 @@ export function Booth({
     }
   };
 
+  const [panelTab, setPanelTab] = useState<PanelTab>("efek");
+  const tabIdBase = useId();
+  /** Cuplikan kameraku untuk pratinjau filter (diperbarui selama tab Filter terbuka). */
+  const [snapshot, setSnapshot] = useState<string | null>(null);
+  const wantsSnapshot = panelTab === "filter" && !!room.localStream;
+  useEffect(() => {
+    if (!wantsSnapshot) return;
+    const grab = () => {
+      const video = localVideoRef.current;
+      if (!video || !video.videoWidth || !video.videoHeight) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 120;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const scale = Math.max(160 / video.videoWidth, 120 / video.videoHeight);
+      const w = video.videoWidth * scale;
+      const h = video.videoHeight * scale;
+      ctx.drawImage(video, (160 - w) / 2, (120 - h) / 2, w, h);
+      setSnapshot(canvas.toDataURL("image/jpeg", 0.7));
+    };
+    const first = setTimeout(grab, 50);
+    const timer = setInterval(grab, 2500);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [wantsSnapshot]);
+
+  // Pesan singkat (tautan disalin, dll.) hilang sendiri.
+  useEffect(() => {
+    if (!shareNote) return;
+    const timer = setTimeout(() => setShareNote(null), 2600);
+    return () => clearTimeout(timer);
+  }, [shareNote]);
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(roomId);
+      setShareNote("Kode room disalin");
+    } catch {
+      setShareNote(`Kode room: ${roomId}`);
+    }
+  };
+
   if (room.status === "full") {
     return (
       <Notice
@@ -921,12 +992,14 @@ export function Booth({
   // Ruang untuk panggung: sisa layar di bawah header dan status, dikurangi bar tombol tepat di bawah kamera,
   // supaya tombol "Mulai foto" selalu terlihat tanpa scroll.
   const ACTION_BAR = 84;
-  const availW = box.width - STAGE_PAD * 2;
+  // Bingkai lampu marquee di sekeliling panggung (bohlam butuh ±14px).
+  const framePad = portraitPhone ? 14 : 18;
+  const availW = box.width - STAGE_PAD * 2 - framePad * 2;
   const availH = Math.max(
     140,
     shooting
-      ? box.viewportHeight - 24 - STAGE_PAD * 2
-      : box.viewportHeight - box.top - ACTION_BAR - 16 - STAGE_PAD * 2,
+      ? box.viewportHeight - 24 - STAGE_PAD * 2 - framePad * 2
+      : box.viewportHeight - box.top - ACTION_BAR - 16 - STAGE_PAD * 2 - framePad * 2,
   );
   const fitWidth = (cols: number) => {
     const rows = Math.ceil(layout.slots / cols);
@@ -1007,16 +1080,23 @@ export function Booth({
   const admitted = !["media", "joining"].includes(room.status);
   const hostGone = !openControl && !room.amHost && admitted && room.hostSeen && !room.hostId;
   const hostNotYet = !openControl && !room.amHost && admitted && !room.hostSeen;
-  const status = hostGone
-    ? "Pembuat room keluar. Sesi lanjut saat dia kembali."
-    : `${joinedText}${hostNotYet ? "Pembuat room belum masuk." : statusText(room.status, canControl)}`;
+  const status =
+    phase === "shooting"
+      ? "Lihat ke kamera dan bersiap…"
+      : phase === "review"
+        ? results.length
+          ? "Foto sudah jadi! Unduh, hias, atau foto lagi."
+          : "Mencetak foto kalian…"
+        : hostGone
+          ? "Pembuat room keluar. Sesi lanjut saat dia kembali."
+          : `${joinedText}${hostNotYet ? "Pembuat room belum masuk." : statusText(room.status, canControl)}`;
 
   const stripPeople = session?.order.length ?? slotCount;
   const stripShots = inSession ? session.shots : settings.shots;
   const thumbShots = settings.format === "single" ? 1 : stripShots;
 
   const iconButton =
-    "flex h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full border-2 border-paper/50 px-0 text-sm font-bold transition-colors hover:bg-paper hover:text-ink disabled:opacity-40 sm:px-5";
+    "btn-ghost h-14 min-w-14 shrink-0 px-0 text-sm sm:px-5 aria-pressed:border-alert aria-pressed:bg-alert/15 aria-pressed:text-alert";
 
   const cameraButton =
     room.cameraCount > 1 ? (
@@ -1041,10 +1121,10 @@ export function Booth({
       aria-label={room.micOn ? "Matikan mikrofon" : "Nyalakan mikrofon"}
       aria-pressed={!room.micOn}
       title={room.micOn ? "Matikan mikrofon" : "Nyalakan mikrofon"}
-      className={`${iconButton} aria-pressed:border-alert aria-pressed:bg-alert/15 aria-pressed:text-alert`}
+      className={iconButton}
     >
       {room.micOn ? <MicIcon /> : <MicOffIcon />}
-      <span className="hidden sm:inline">{room.micOn ? "Matikan mikrofon" : "Nyalakan mikrofon"}</span>
+      <span className="hidden sm:inline">{room.micOn ? "Mikrofon" : "Mikrofon mati"}</span>
     </button>
   );
 
@@ -1054,16 +1134,13 @@ export function Booth({
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2" aria-label="Kontrol foto" role="group">
         <div className="flex items-stretch gap-2">
           {canControl ? (
-            <button
-              type="button"
-              onClick={start}
-              disabled={!canStart}
-              className="min-h-14 flex-1 rounded-full bg-flash px-6 text-lg font-bold text-ink shadow-[0_5px_0_0_var(--color-ink)] transition-transform active:translate-y-1 active:shadow-[0_1px_0_0_var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
+            <button type="button" onClick={start} disabled={!canStart} className="btn-gold min-h-14 flex-1 px-6 text-lg">
+              <CameraIcon className="h-6 w-6" />
               Mulai foto
             </button>
           ) : (
-            <p className="flex min-h-14 flex-1 items-center justify-center rounded-full bg-paper/10 px-4 text-center text-sm text-paper/85">
+            <p className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full border border-paper/10 bg-ink/40 px-4 text-center text-sm text-paper/80">
+              <span className="pulse-dot h-2 w-2 shrink-0 rounded-full bg-flash text-flash" aria-hidden="true" />
               Menunggu pembuat room memulai foto
             </p>
           )}
@@ -1071,303 +1148,403 @@ export function Booth({
           {cameraButton}
         </div>
         {canControl && !canStart && !solo && (
-          <p className="text-center text-xs text-paper/70">Tombol aktif setelah minimal satu teman tersambung.</p>
+          <p className="text-center text-xs text-paper/60">Tombol aktif setelah minimal satu teman tersambung.</p>
         )}
       </div>
     ) : null;
 
+  // ── Panel studio (tab): efek pribadi untuk semua orang, pengaturan untuk yang boleh mengatur ──
+  const tabs: { id: PanelTab; label: string; icon: (p: { className?: string }) => React.ReactNode }[] = canControl
+    ? [
+        { id: "efek", label: "Efekku", icon: SparkleIcon },
+        { id: "foto", label: "Foto", icon: SlidersIcon },
+        { id: "bingkai", label: "Bingkai", icon: FrameIcon },
+        { id: "filter", label: "Filter", icon: PaletteIcon },
+        { id: "latar", label: "Latar", icon: ImageIcon },
+      ]
+    : [
+        { id: "efek", label: "Efekku", icon: SparkleIcon },
+        { id: "info", label: "Pengaturan", icon: SlidersIcon },
+      ];
+  const activeTab = tabs.some((t) => t.id === panelTab) ? panelTab : "efek";
+  const roleBadge = canControl ? (room.amHost ? "Pembuat room" : "Boleh mengatur") : "Mode lihat";
+
+  const tabContent =
+    activeTab === "efek" ? (
+      <div className="flex flex-col gap-3">
+        <p className="text-xs leading-relaxed text-paper/65">
+          Efek ini hanya untuk wajahmu; teman memilih efeknya sendiri. Tampil langsung di kamera semua orang dan ikut di
+          hasil foto.
+        </p>
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
+          {[{ id: NO_EFFECT, label: "Tanpa efek" }, ...EFFECT_LIST].map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              aria-pressed={myEffect === e.id}
+              aria-label={e.label}
+              title={e.label}
+              onClick={() => chooseEffect(e.id)}
+              className="tile-option"
+            >
+              <EffectThumb id={e.id} className="aspect-square w-full rounded-xl" />
+              <span className="line-clamp-2 w-full">{e.label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-[0.7rem] text-paper/45">
+          Pertama kali perlu memuat ±4 MB ke browser (±12 MB bila belum memakai latar); tidak disimpan sebagai berkas.
+        </p>
+      </div>
+    ) : activeTab === "foto" ? (
+      <div className="flex flex-col gap-5">
+        <Field label="Jumlah foto">
+          <div className="flex flex-wrap gap-2">
+            {SHOT_OPTIONS.map((n) => (
+              <Chip key={n} pressed={settings.shots === n} disabled={phase !== "idle"} onClick={() => updateSettings({ shots: n })}>
+                {n} foto
+              </Chip>
+            ))}
+          </div>
+        </Field>
+        <Field label="Hitung mundur">
+          <div className="flex flex-wrap gap-2">
+            {COUNTDOWN_OPTIONS.map((n) => (
+              <Chip key={n} pressed={settings.countdown === n} disabled={shooting} onClick={() => updateSettings({ countdown: n })}>
+                {n} detik
+              </Chip>
+            ))}
+          </div>
+        </Field>
+        <Field label="Format hasil">
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(FORMATS) as ResultFormat[]).map((fmt) => (
+              <Chip key={fmt} pressed={settings.format === fmt} disabled={shooting} onClick={() => updateSettings({ format: fmt })}>
+                {FORMATS[fmt]}
+              </Chip>
+            ))}
+          </div>
+        </Field>
+        <Field label="Rekam gerak (GIF)">
+          <div className="flex flex-wrap gap-2">
+            <Chip pressed={!settings.clip} disabled={phase !== "idle"} onClick={() => updateSettings({ clip: false })}>
+              Mati
+            </Chip>
+            <Chip pressed={settings.clip} disabled={phase !== "idle"} onClick={() => updateSettings({ clip: true })}>
+              Nyala
+            </Chip>
+          </div>
+          <span className="text-xs leading-relaxed text-paper/55">
+            Tiap jepretan merekam 8 frame kecil (±25 KB) untuk GIF boomerang. GIF memakai bingkai, filter, teks, dan
+            stiker, tanpa latar pengganti dan efek wajah.
+          </span>
+        </Field>
+        <Field label="Tulisan di bawah strip" htmlFor="caption">
+          <input
+            id="caption"
+            value={settings.caption}
+            maxLength={CAPTION_MAX}
+            disabled={shooting}
+            onChange={(e) => updateSettings({ caption: e.target.value })}
+            className="w-full rounded-full border-[1.5px] border-paper/25 bg-ink/40 px-5 py-2.5 text-base text-paper focus:border-flash focus:outline-none disabled:opacity-50"
+          />
+        </Field>
+      </div>
+    ) : activeTab === "bingkai" ? (
+      <FramePicker
+        people={stripPeople}
+        shots={thumbShots}
+        caption={settings.caption}
+        value={settings.frame}
+        disabled={shooting}
+        onChange={(frame) => updateSettings({ frame })}
+      />
+    ) : activeTab === "filter" ? (
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-paper/60">Pratinjau memakai gambar dari kameramu.</p>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3">
+          {(Object.keys(FILTERS) as FilterId[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={settings.filter === id}
+              aria-label={FILTERS[id].label}
+              disabled={shooting}
+              onClick={() => updateSettings({ filter: id })}
+              className="tile-option"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={snapshot ?? FILTER_SAMPLE}
+                alt=""
+                className={`aspect-[4/3] w-full rounded-lg object-cover ${snapshot && room.mirror ? "-scale-x-100" : ""}`}
+                style={{ filter: FILTERS[id].css }}
+              />
+              <span>{FILTERS[id].label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : activeTab === "latar" ? (
+      <div className="flex flex-col gap-3">
+        <p className="text-xs leading-relaxed text-paper/60">
+          Latar ruangan tiap orang diganti pemandangan yang sama dan menyambung antar foto. Diproses di perangkat
+          masing-masing; pertama kali perlu memuat ±12 MB ke browser.
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
+          <BackgroundChip
+            label="Asli"
+            pressed={settings.background === NO_BACKGROUND}
+            disabled={shooting}
+            onClick={() => updateSettings({ background: NO_BACKGROUND })}
+          />
+          {BACKGROUND_LIST.map((bg) => (
+            <BackgroundChip
+              key={bg.id}
+              label={bg.label}
+              src={bg.src}
+              pressed={settings.background === bg.id}
+              disabled={shooting}
+              onClick={() => updateSettings({ background: bg.id })}
+            />
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div className="flex flex-col gap-4">
+        <p className="text-xs text-paper/60">Pengaturan ini dipilih oleh pembuat room.</p>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
+          <Summary label="Bingkai" value={theme.label} swatch={theme.bg} />
+          <Summary label="Filter" value={FILTERS[settings.filter].label} />
+          <Summary label="Jumlah foto" value={`${settings.shots} foto`} />
+          <Summary label="Format" value={FORMATS[settings.format]} />
+          <Summary label="Hitung mundur" value={`${settings.countdown} detik`} />
+          <Summary label="Rekam gerak" value={settings.clip ? "Nyala" : "Mati"} />
+          <Summary label="Latar" value={getBackground(settings.background)?.label ?? "Asli"} />
+          <Summary label="Tulisan" value={settings.caption.trim() || "kita"} />
+        </dl>
+      </div>
+    );
+
+  const statusTone = hostGone || hostNotYet ? "wait" : room.status === "connected" || room.status === "solo" ? "live" : room.status === "waiting" ? "idle" : "wait";
+  const toneClass = { live: "bg-live text-live", wait: "bg-flash text-flash", idle: "bg-paper/50 text-paper/50" }[statusTone];
+
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-3 px-3 py-3 sm:px-4 md:gap-5 md:px-8 md:py-7">
+    <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-3 px-3 py-3 sm:px-5 md:gap-4 lg:px-8 lg:py-5">
       <header className="flex items-center justify-between gap-2">
         <Link href="/" className="min-w-0 truncate text-lg sm:text-2xl" aria-label="Fotbar Bareng MaR, ke halaman awal">
           <Brand />
         </Link>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-full bg-curtain-deep px-3 py-1.5 font-mono text-xs tracking-wide sm:px-4 sm:py-2 sm:text-sm">
-            {roomId}
-          </span>
           <button
             type="button"
-            onClick={shareLink}
-            aria-label="Bagikan tautan"
-            className="flex h-9 items-center gap-2 rounded-full border-2 border-paper px-3 text-sm font-bold transition-colors hover:bg-paper hover:text-ink sm:px-4"
+            onClick={copyCode}
+            title="Salin kode room"
+            className="flex h-10 items-center gap-2 rounded-full border border-flash/25 bg-ink/50 px-3 font-mono text-xs tracking-wide text-[#ffe2a0] transition-colors hover:border-flash/60 sm:text-sm"
           >
+            <span className="hidden font-sans text-[0.6rem] font-extrabold tracking-[0.2em] text-paper/45 sm:inline">ROOM</span>
+            {roomId}
+            <CopyIcon className="h-3.5 w-3.5 text-paper/50" />
+          </button>
+          <button type="button" onClick={shareLink} aria-label="Bagikan tautan" className="btn-gold h-10 px-3.5 text-sm sm:px-5">
             <ShareIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Bagikan tautan</span>
+            <span className="hidden sm:inline">Undang teman</span>
           </button>
         </div>
       </header>
 
       {room.legacyRoom && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-flash/70 bg-curtain-deep/70 px-5 py-3">
-          <p className="max-w-[60ch] text-sm text-paper/90">
+        <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3">
+          <p className="max-w-[60ch] text-sm text-paper/85">
             Room ini dibuat dengan versi lama Fotbar Bareng MaR, jadi semua orang bisa mengatur dan memulai foto. Buat room
             baru supaya hanya pembuat room yang memegang kendali.
           </p>
-          <Link href="/" className="rounded-full bg-flash px-5 py-2 text-sm font-bold text-ink">
+          <Link href="/" className="btn-gold px-5 py-2 text-sm">
             Buat room baru
           </Link>
         </div>
       )}
 
-      <p role="status" className="text-sm leading-snug text-paper/90 md:text-base">
-        {shareNote ?? status}
-      </p>
-
-      {/* Panggung: susunan dan tampilan sama dengan satu panel hasil pada bingkai yang dipilih */}
-      <div ref={stageBoxRef} className={phase === "review" ? "hidden" : "w-full"}>
-        <section
-          ref={stageRef}
-          className="relative mx-auto w-fit scroll-mt-3 transition-colors"
-          style={{ backgroundColor: theme.bg, padding: STAGE_PAD }}
-          aria-label="Kamera"
-        >
-          <div
-            className="grid"
-            style={{ gridTemplateColumns: `repeat(${liveCols}, ${tileWidth}px)`, gap: tileGap }}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+          <p
+            role="status"
+            className="flex w-fit max-w-full items-center gap-2.5 rounded-full border border-paper/10 bg-ink/45 px-4 py-2 text-sm leading-snug text-paper/90"
           >
-            {tiles}
+            <span className={`pulse-dot h-2 w-2 shrink-0 rounded-full ${toneClass}`} aria-hidden="true" />
+            {status}
+          </p>
+
+          {/* Panggung: susunan dan tampilan sama dengan satu panel hasil pada bingkai yang dipilih */}
+          <div ref={stageBoxRef} className={phase === "review" ? "hidden" : "w-full"}>
+            <Marquee
+              className="mx-auto w-fit rounded-[24px] bg-[linear-gradient(180deg,#4a1027,#1c0711)] shadow-[0_30px_70px_-30px_rgb(0_0_0/0.95),0_0_70px_-25px_rgb(255_198_69/0.35)]"
+              style={{ padding: framePad }}
+              radius={17}
+            >
+              <section
+                ref={stageRef}
+                className="relative scroll-mt-3 overflow-hidden rounded-[6px] transition-colors"
+                style={{ backgroundColor: theme.bg, padding: STAGE_PAD }}
+                aria-label="Kamera"
+              >
+                <div className="grid" style={{ gridTemplateColumns: `repeat(${liveCols}, ${tileWidth}px)`, gap: tileGap }}>
+                  {tiles}
+                </div>
+
+                {shooting && (
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center">
+                    <span className="absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-ink/80 px-4 py-1.5 text-sm font-bold whitespace-nowrap text-paper shadow-lg backdrop-blur">
+                      Foto {shotIndex + 1} dari {shotsForLabel}
+                      <span className="flex gap-1" aria-hidden="true">
+                        {Array.from({ length: shotsForLabel }, (_, i) => (
+                          <span key={i} className={`h-1.5 w-1.5 rounded-full ${i <= shotIndex ? "bg-flash" : "bg-paper/30"}`} />
+                        ))}
+                      </span>
+                    </span>
+                    {count !== null && (
+                      <div
+                        key={`${shotIndex}-${count}`}
+                        className="relative grid aspect-square place-items-center"
+                        style={{ width: "min(46%, 15rem)" }}
+                      >
+                        <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                          <circle cx="60" cy="60" r="54" fill="rgb(31 10 18 / 0.55)" stroke="rgb(255 244 228 / 0.18)" strokeWidth="6" />
+                          <circle
+                            className="animate-ring"
+                            cx="60"
+                            cy="60"
+                            r="54"
+                            fill="none"
+                            stroke="#ffc645"
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                            strokeDasharray="339.3"
+                          />
+                        </svg>
+                        <span
+                          className="animate-count relative font-display leading-none font-black text-flash drop-shadow-[0_0_24px_rgb(255_198_69/0.6)]"
+                          style={{ fontSize: "min(22vw, 8.5rem)" }}
+                        >
+                          {count}
+                        </span>
+                      </div>
+                    )}
+                    {count === null && flashKey > 0 && (
+                      <span
+                        key={`snap-${flashKey}`}
+                        className="animate-snap font-display text-[min(15vw,5.5rem)] font-black text-paper drop-shadow-[0_5px_0_var(--color-ink)]"
+                      >
+                        Cekrek!
+                      </span>
+                    )}
+                  </div>
+                )}
+              </section>
+            </Marquee>
           </div>
 
-          {shooting && (
-            <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              {count !== null && (
-                <span
-                  key={`${shotIndex}-${count}`}
-                  className="animate-count font-display text-[min(40vw,16rem)] font-black leading-none text-flash [-webkit-text-stroke:6px_var(--color-ink)] [paint-order:stroke_fill]"
-                >
-                  {count}
-                </span>
+          {actionBar}
+
+          {phase === "review" && (
+            <section className="flex flex-col items-center gap-5" aria-label="Hasil foto">
+              {results.length ? (
+                <ResultGallery
+                  images={results}
+                  zipName={`fotbar-mar-${roomId}.zip`}
+                  onSaved={(names) => setSavedNames((prev) => new Set([...prev, ...names]))}
+                  overlays={overlays}
+                  canEdit={canControl}
+                  onOverlaysChange={editOverlays}
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-4 py-14 text-center">
+                  <div className="relative h-6 w-[min(80vw,22rem)] rounded-full bg-[linear-gradient(180deg,#0e0307,#2a0a17)] shadow-[inset_0_5px_10px_rgb(0_0_0/0.9),0_1px_0_rgb(255_198_69/0.25)]">
+                    <span className="absolute inset-x-8 top-2 h-1.5 animate-pulse rounded-full bg-flash/50" />
+                  </div>
+                  <p className="font-display text-3xl font-black">Mencetak foto kalian…</p>
+                  <p className="text-sm text-paper/65">Menunggu foto dari teman-temanmu…</p>
+                </div>
               )}
-              <span className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-ink px-4 py-1.5 text-sm font-bold text-paper">
-                Foto {shotIndex + 1} dari {shotsForLabel}
-              </span>
-            </div>
+              {settings.clip && results.length > 0 && (
+                <ClipPanel ready={clipReady} busy={gifBusy} error={gifError} gifs={gifs} onBuild={buildGifs} />
+              )}
+              <div className="panel flex w-full max-w-xl flex-col items-center gap-3 rounded-3xl p-4 sm:p-5">
+                {canControl && session && results.length > 0 && (
+                  <>
+                    <span className="text-sm text-paper/75">Kurang puas dengan salah satu foto?</span>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {Array.from({ length: session.shots }, (_, i) => (
+                        <button key={i} type="button" onClick={() => retake(i)} className="btn-ghost px-4 py-2 text-sm">
+                          <RetakeIcon />
+                          Ulang foto {i + 1}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {canControl && (
+                    <button type="button" onClick={again} className="btn-gold min-h-12 px-7">
+                      <CameraIcon />
+                      Foto lagi
+                    </button>
+                  )}
+                  {micButton}
+                  {cameraButton}
+                </div>
+              </div>
+            </section>
           )}
-        </section>
+        </div>
+
+        <aside
+          className={`panel flex min-w-0 flex-col rounded-3xl transition-opacity lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] ${shooting ? "pointer-events-none opacity-50" : ""}`}
+          aria-label="Studio"
+        >
+          <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-5">
+            <h2 className="font-display text-2xl leading-none font-black tracking-wide">Studio</h2>
+            <span className="rounded-full border border-flash/30 bg-flash/10 px-2.5 py-1 text-[0.68rem] font-extrabold tracking-wide text-[#ffe2a0]">
+              {roleBadge}
+            </span>
+          </div>
+          <div
+            role="tablist"
+            aria-label="Bagian studio"
+            className="grid gap-1 px-3 pt-3 pb-1 sm:px-4"
+            style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+          >
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`${tabIdBase}-tab-${id}`}
+                aria-selected={activeTab === id}
+                aria-controls={`${tabIdBase}-panel`}
+                onClick={() => setPanelTab(id)}
+                className="flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[0.72rem] font-bold text-paper/65 transition-colors hover:bg-paper/5 hover:text-paper aria-selected:bg-flash aria-selected:text-ink aria-selected:shadow-[0_6px_18px_-6px_rgb(255_170_40/0.6)]"
+              >
+                <Icon className="h-5 w-5" />
+                <span className="max-w-full truncate">{label}</span>
+              </button>
+            ))}
+          </div>
+          <div
+            role="tabpanel"
+            id={`${tabIdBase}-panel`}
+            aria-labelledby={`${tabIdBase}-tab-${activeTab}`}
+            className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-5 sm:px-5"
+          >
+            {tabContent}
+          </div>
+        </aside>
       </div>
 
-      {actionBar}
-
-      {phase === "review" && (
-        <section className="flex flex-col items-center gap-5" aria-label="Hasil foto">
-          {results.length ? (
-            <ResultGallery
-              images={results}
-              zipName={`fotbar-mar-${roomId}.zip`}
-              onSaved={(names) => setSavedNames((prev) => new Set([...prev, ...names]))}
-              overlays={overlays}
-              canEdit={canControl}
-              onOverlaysChange={editOverlays}
-            />
-          ) : (
-            <p className="py-16 text-center text-paper/85">Menunggu foto dari teman-temanmu…</p>
-          )}
-          {settings.clip && results.length > 0 && (
-            <ClipPanel ready={clipReady} busy={gifBusy} error={gifError} gifs={gifs} onBuild={buildGifs} />
-          )}
-          {canControl && session && results.length > 0 && (
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-sm text-paper/80">Kurang puas dengan salah satu foto?</span>
-              <div className="flex flex-wrap justify-center gap-2">
-                {Array.from({ length: session.shots }, (_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => retake(i)}
-                    className="rounded-full border-2 border-paper/50 px-4 py-2 text-sm font-bold transition-colors hover:bg-paper hover:text-ink"
-                  >
-                    Ulang foto {i + 1}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {canControl && (
-            <button
-              type="button"
-              onClick={again}
-              className="rounded-full border-2 border-paper px-7 py-3 font-bold transition-colors hover:bg-paper hover:text-ink"
-            >
-              Foto lagi
-            </button>
-          )}
-          <div className="flex justify-center gap-2">
-            {micButton}
-            {cameraButton}
-          </div>
-        </section>
-      )}
-
-      {phase !== "shooting" && (
-        <section className="rounded-3xl bg-curtain-deep/70 p-4 md:p-7" aria-label="Efek wajahmu">
-          <Section title="Efek wajah kamu" value={EFFECTS[myEffect]?.label ?? "Tanpa efek"} last>
-            <div className="flex flex-wrap gap-2">
-              <Chip pressed={myEffect === NO_EFFECT} onClick={() => chooseEffect(NO_EFFECT)}>
-                Tanpa efek
-              </Chip>
-              {EFFECT_LIST.map((e) => (
-                <Chip key={e.id} pressed={myEffect === e.id} onClick={() => chooseEffect(e.id)}>
-                  {e.label}
-                </Chip>
-              ))}
-            </div>
-            <span className="text-xs text-paper/70">
-              Efek ini hanya untuk wajahmu; teman memilih efeknya sendiri. Wajah dideteksi di perangkatmu, tampil langsung
-              di kamera semua orang, dan ikut di hasil foto. Pertama kali perlu memuat ±4 MB ke browser (dan ±12 MB
-              bila belum memakai background); tidak disimpan sebagai berkas.
-            </span>
-          </Section>
-        </section>
-      )}
-
-      {canControl ? (
-        <section className="grid gap-3 rounded-3xl bg-curtain-deep/70 p-4 md:grid-cols-2 md:gap-6 md:p-7" aria-label="Pengaturan">
-          {(room.amHost || room.everyone) && (
-            <p className="text-xs font-bold text-flash md:col-span-2">
-              {room.amHost ? "Kamu pembuat room" : "Semua orang di room ini boleh mengatur"}
-              {room.amHost && room.everyone ? ". Semua orang boleh ikut mengatur." : ""}
-            </p>
-          )}
-
-          <Section
-            title="Pengaturan foto"
-            value={`${settings.shots} foto · ${settings.countdown} detik`}
-            className="md:col-span-2"
-          >
-            <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-              <Field label="Jumlah foto">
-                <div className="flex flex-wrap gap-2">
-                  {SHOT_OPTIONS.map((n) => (
-                    <Chip
-                      key={n}
-                      pressed={settings.shots === n}
-                      disabled={phase !== "idle"}
-                      onClick={() => updateSettings({ shots: n })}
-                    >
-                      {n} foto
-                    </Chip>
-                  ))}
-                </div>
-              </Field>
-
-              <Field label="Hitung mundur">
-                <div className="flex flex-wrap gap-2">
-                  {COUNTDOWN_OPTIONS.map((n) => (
-                    <Chip
-                      key={n}
-                      pressed={settings.countdown === n}
-                      disabled={shooting}
-                      onClick={() => updateSettings({ countdown: n })}
-                    >
-                      {n} detik
-                    </Chip>
-                  ))}
-                </div>
-              </Field>
-
-              <Field label="Format hasil">
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(FORMATS) as ResultFormat[]).map((fmt) => (
-                    <Chip key={fmt} pressed={settings.format === fmt} disabled={shooting} onClick={() => updateSettings({ format: fmt })}>
-                      {FORMATS[fmt]}
-                    </Chip>
-                  ))}
-                </div>
-              </Field>
-
-              <Field label="Rekam gerak (GIF)">
-                <div className="flex flex-wrap gap-2">
-                  <Chip pressed={!settings.clip} disabled={phase !== "idle"} onClick={() => updateSettings({ clip: false })}>
-                    Mati
-                  </Chip>
-                  <Chip pressed={settings.clip} disabled={phase !== "idle"} onClick={() => updateSettings({ clip: true })}>
-                    Nyala
-                  </Chip>
-                </div>
-                <span className="text-xs text-paper/70">
-                  Tiap jepretan merekam 8 frame kecil (±25 KB) yang dikirim ke teman, lalu dibuat jadi GIF boomerang di tahap
-                  review. GIF memakai bingkai dan filter, tetapi tanpa background pengganti dan efek wajah.
-                </span>
-              </Field>
-
-              <Field label="Tulisan di bawah strip" htmlFor="caption">
-                <input
-                  id="caption"
-                  value={settings.caption}
-                  maxLength={CAPTION_MAX}
-                  disabled={shooting}
-                  onChange={(e) => updateSettings({ caption: e.target.value })}
-                  className="w-full max-w-md rounded-full border-2 border-paper/30 bg-curtain px-5 py-2.5 text-base text-paper focus:border-flash focus:outline-none disabled:opacity-50"
-                />
-              </Field>
-            </div>
-          </Section>
-
-          <Section title="Bingkai" value={theme.label} className="md:col-span-2">
-            <FramePicker
-              people={stripPeople}
-              shots={thumbShots}
-              caption={settings.caption}
-              value={settings.frame}
-              disabled={shooting}
-              onChange={(frame) => updateSettings({ frame })}
-            />
-          </Section>
-
-          <Section title="Filter" value={FILTERS[settings.filter].label} className="md:col-span-2">
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(FILTERS) as FilterId[]).map((id) => (
-                <Chip
-                  key={id}
-                  pressed={settings.filter === id}
-                  disabled={shooting}
-                  onClick={() => updateSettings({ filter: id })}
-                >
-                  {FILTERS[id].label}
-                </Chip>
-              ))}
-            </div>
-          </Section>
-
-          <Section title="Background" value={getBackground(settings.background)?.label ?? "Asli"} className="md:col-span-2" last>
-            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-              <BackgroundChip
-                label="Asli"
-                pressed={settings.background === NO_BACKGROUND}
-                disabled={shooting}
-                onClick={() => updateSettings({ background: NO_BACKGROUND })}
-              />
-              {BACKGROUND_LIST.map((bg) => (
-                <BackgroundChip
-                  key={bg.id}
-                  label={bg.label}
-                  src={bg.src}
-                  pressed={settings.background === bg.id}
-                  disabled={shooting}
-                  onClick={() => updateSettings({ background: bg.id })}
-                />
-              ))}
-            </div>
-            <span className="text-xs text-paper/70">
-              Latar ruangan tiap orang diganti dengan pemandangan yang sama dan menyambung antar foto. Diproses di
-              perangkat masing-masing; pertama kali perlu memuat ±12 MB ke browser; tidak disimpan sebagai berkas.
-            </span>
-          </Section>
-        </section>
-      ) : (
-        <section className="flex flex-col gap-5 rounded-3xl bg-curtain-deep/70 p-4 md:p-7" aria-label="Pengaturan dari pembuat room">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
-            <Summary label="Bingkai" value={theme.label} swatch={theme.bg} />
-            <Summary label="Filter" value={FILTERS[settings.filter].label} />
-            <Summary label="Jumlah foto" value={`${settings.shots} foto`} />
-            <Summary label="Format" value={FORMATS[settings.format]} />
-            <Summary label="Hitung mundur" value={`${settings.countdown} detik`} />
-            <Summary label="Rekam gerak" value={settings.clip ? "Nyala" : "Mati"} />
-            <Summary label="Background" value={getBackground(settings.background)?.label ?? "Asli"} />
-            <Summary label="Tulisan" value={settings.caption.trim() || "kita"} />
-          </dl>
-        </section>
+      {shareNote && (
+        <div className="animate-rise fixed bottom-5 left-1/2 z-40 max-w-[90vw] -translate-x-1/2 truncate rounded-full border border-flash/30 bg-ink/95 px-5 py-2.5 text-sm font-bold text-paper shadow-2xl">
+          {shareNote}
+        </div>
       )}
 
       {flashKey > 0 && (
@@ -1391,22 +1568,16 @@ function BackgroundChip({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className="group flex w-full flex-col items-center gap-1.5 rounded-xl border-2 border-paper/20 p-1.5 transition-colors hover:border-paper aria-pressed:border-flash aria-pressed:bg-flash/10 disabled:opacity-50 sm:w-auto"
-    >
+    <button type="button" aria-pressed={pressed} aria-label={label} disabled={disabled} onClick={onClick} className="tile-option">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="h-10 w-full rounded-md object-cover sm:w-[106px]" />
+        <img src={src} alt="" className="aspect-[8/3] w-full rounded-lg object-cover" />
       ) : (
-        <span className="grid h-10 w-full place-items-center rounded-md bg-paper/15 text-[10px] text-paper/80 sm:w-[106px]">
-          latar asli
+        <span className="grid aspect-[8/3] w-full place-items-center rounded-lg border border-dashed border-paper/25 text-[0.7rem] text-paper/60">
+          latar kamera asli
         </span>
       )}
-      <span className="text-xs font-medium group-aria-pressed:font-bold group-aria-pressed:text-flash">{label}</span>
+      <span>{label}</span>
     </button>
   );
 }
@@ -1414,52 +1585,11 @@ function BackgroundChip({
 function Summary({ label, value, swatch }: { label: string; value: string; swatch?: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <dt className="text-xs font-bold text-paper/70">{label}</dt>
-      <dd className="flex items-center gap-2 font-medium">
+      <dt className="text-[0.7rem] font-bold tracking-wide text-paper/50 uppercase">{label}</dt>
+      <dd className="flex items-center gap-2 font-semibold">
         {swatch && <span className="h-4 w-4 rounded-full border border-paper/40" style={{ backgroundColor: swatch }} />}
         <span className="truncate">{value}</span>
       </dd>
-    </div>
-  );
-}
-
-/**
- * Bagian pengaturan. Di HP bisa dilipat (menampilkan pilihan saat ini di judulnya) supaya panel tidak panjang;
- * di layar lebar selalu terbuka.
- */
-function Section({
-  title,
-  value,
-  className = "",
-  last = false,
-  children,
-}: {
-  title: string;
-  value: string;
-  className?: string;
-  last?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <div className={`${className} ${last ? "" : "border-b border-paper/10 pb-3"} md:border-0 md:pb-0`}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 text-left md:pointer-events-none md:min-h-0 md:cursor-default"
-      >
-        <span className="text-sm font-bold text-paper/90">{title}</span>
-        <span className="flex min-w-0 items-center gap-2 text-xs text-paper/70 md:hidden">
-          <span className="truncate">{value}</span>
-          <ChevronIcon open={open} />
-        </span>
-      </button>
-      <div id={id} className={`${open ? "flex" : "hidden"} flex-col gap-2.5 pt-1 md:flex md:pt-2.5`}>
-        {children}
-      </div>
     </div>
   );
 }
@@ -1468,11 +1598,11 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
   return (
     <div className="flex flex-col gap-2.5">
       {htmlFor ? (
-        <label htmlFor={htmlFor} className="text-sm font-bold text-paper/90">
+        <label htmlFor={htmlFor} className="text-sm font-bold text-paper">
           {label}
         </label>
       ) : (
-        <span className="text-sm font-bold text-paper/90">{label}</span>
+        <span className="text-sm font-bold text-paper">{label}</span>
       )}
       {children}
     </div>
@@ -1491,13 +1621,7 @@ function Chip({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className="min-h-10 rounded-full border-2 border-paper/30 px-4 py-2 text-sm font-medium transition-colors hover:border-paper aria-pressed:border-flash aria-pressed:bg-flash aria-pressed:text-ink disabled:opacity-50"
-    >
+    <button type="button" aria-pressed={pressed} disabled={disabled} onClick={onClick} className="chip">
       {children}
     </button>
   );
@@ -1505,22 +1629,23 @@ function Chip({
 
 function Notice({ title, body, reload = false }: { title: string; body: string; reload?: boolean }) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-5 py-16">
-      <h1 className="font-display text-5xl font-black leading-none">{title}</h1>
-      <p className="text-lg text-paper/85">{body}</p>
-      <div className="flex flex-wrap gap-3">
-        {reload && (
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="rounded-full bg-flash px-7 py-3 font-bold text-ink"
-          >
-            Muat ulang
-          </button>
-        )}
-        <Link href="/" className="rounded-full border-2 border-paper px-7 py-3 font-bold">
-          Buat room baru
-        </Link>
+    <main className="mx-auto grid w-full max-w-lg flex-1 place-items-center px-5 py-16">
+      <div className="panel animate-rise flex flex-col items-center gap-5 rounded-[28px] p-8 text-center">
+        <span className="grid h-16 w-16 place-items-center rounded-full bg-flash/15 text-flash shadow-[0_0_40px_-8px_rgb(255_198_69/0.6)]">
+          <CameraIcon className="h-8 w-8" />
+        </span>
+        <h1 className="font-display text-4xl leading-none font-black text-balance">{title}</h1>
+        <p className="text-paper/75">{body}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          {reload && (
+            <button type="button" onClick={() => window.location.reload()} className="btn-gold px-7 py-3">
+              Muat ulang
+            </button>
+          )}
+          <Link href="/" className="btn-ghost px-7 py-3">
+            Buat room baru
+          </Link>
+        </div>
       </div>
     </main>
   );

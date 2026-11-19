@@ -195,7 +195,7 @@ const FLOATER_PATHS: Record<FloaterKind, string> = {
 
 export function SampleStrip() {
   return (
-    <div className="relative w-[min(72vw,290px)]">
+    <div className="relative w-full">
       {FLOATERS.map((f, i) => (
         <span
           key={i}
@@ -208,9 +208,10 @@ export function SampleStrip() {
         </span>
       ))}
 
-      <div className="animate-float">
+      {/* strip keluar dari slot mesin, lalu berayun pelan seperti tergantung */}
+      <div className="animate-sway">
         <figure
-          className="animate-strip relative overflow-hidden bg-paper p-3 pb-0 text-ink shadow-[0_30px_60px_-20px_rgb(0_0_0/0.7)]"
+          className="animate-strip relative overflow-hidden bg-paper p-3 pb-0 text-ink shadow-[0_30px_60px_-20px_rgb(0_0_0/0.75)]"
           aria-label="Contoh strip foto berisi dua orang dalam empat jepretan"
         >
           <div className="flex flex-col gap-2">
@@ -236,7 +237,7 @@ export function SampleStrip() {
         </figure>
       </div>
 
-      <span className="animate-shadow mx-auto mt-6 block h-4 w-3/4 rounded-[50%] bg-black/60 blur-md" aria-hidden="true" />
+      <span className="animate-shadow mx-auto mt-8 block h-4 w-3/4 rounded-[50%] bg-black/70 blur-md" aria-hidden="true" />
     </div>
   );
 }

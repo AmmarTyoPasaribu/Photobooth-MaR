@@ -9,8 +9,8 @@ import { DEFAULT_CAPACITY, MAX_CAPACITY, MIN_CAPACITY, parseCapacity } from "@/l
 const SIZES = Array.from({ length: MAX_CAPACITY - MIN_CAPACITY + 1 }, (_, i) => MIN_CAPACITY + i);
 
 const MODES: { value: RoomMode; label: string; hint: string }[] = [
-  { value: "all", label: "Semua orang", hint: "Siapa pun di room bisa mengubah pengaturan dan memulai foto. Edit terbaru yang berlaku." },
-  { value: "host", label: "Hanya aku", hint: "Hanya pembuat room yang memilih bingkai, filter, background, dan memulai foto." },
+  { value: "all", label: "Semua orang", hint: "Semua bisa mengatur dan memulai foto." },
+  { value: "host", label: "Hanya aku", hint: "Hanya kamu yang mengatur dan memulai." },
 ];
 
 export function StartForm() {
@@ -49,12 +49,17 @@ export function StartForm() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2.5" role="group" aria-labelledby="people-label">
-        <span id="people-label" className="text-sm font-bold text-paper/90">
-          Berapa orang?
-        </span>
-        <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3" role="group" aria-labelledby="people-label">
+        <div className="flex items-baseline justify-between gap-3">
+          <span id="people-label" className="text-sm font-bold text-paper">
+            Berapa orang?
+          </span>
+          <span className="text-xs text-paper/60">
+            {people === 1 ? "Foto sendiri, tanpa menunggu." : `Kamu dan ${people - 1} teman`}
+          </span>
+        </div>
+        <div className="grid grid-cols-8 gap-1.5 sm:gap-2">
           {SIZES.map((n) => (
             <button
               key={n}
@@ -62,75 +67,81 @@ export function StartForm() {
               aria-pressed={people === n}
               aria-label={`${n} orang`}
               onClick={() => setPeople(n)}
-              className="h-11 w-11 rounded-full border-2 border-paper/40 font-display text-xl font-bold transition-colors hover:border-paper aria-pressed:border-flash aria-pressed:bg-flash aria-pressed:text-ink"
+              className="chip aspect-square min-h-0 rounded-xl p-0 font-display text-xl font-black sm:text-2xl"
             >
               {n}
             </button>
           ))}
         </div>
-        <span className="text-xs text-paper/65">
-          {people === 1 ? "Foto sendiri, tanpa menunggu siapa pun." : `Kamu dan ${people - 1} teman.`}
-        </span>
       </div>
 
-      <div className="flex flex-col gap-2.5" role="radiogroup" aria-labelledby="mode-label">
-        <span id="mode-label" className="text-sm font-bold text-paper/90">
+      <div className="flex flex-col gap-3" role="radiogroup" aria-labelledby="mode-label">
+        <span id="mode-label" className="text-sm font-bold text-paper">
           Siapa yang boleh mengatur?
         </span>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {MODES.map((o) => (
             <button
               key={o.value}
               type="button"
               role="radio"
               aria-checked={mode === o.value}
+              aria-label={o.label}
               onClick={() => setMode(o.value)}
-              className="rounded-full border-2 border-paper/40 px-5 py-2.5 text-sm font-bold transition-colors hover:border-paper aria-checked:border-flash aria-checked:bg-flash aria-checked:text-ink"
+              className="tile-option items-start gap-1 px-3.5 py-3 text-left aria-checked:border-flash aria-checked:bg-flash/12 aria-checked:shadow-[0_0_0_3px_rgb(255_198_69/0.18)]"
             >
-              {o.label}
+              <span className="flex items-center gap-2 text-sm font-extrabold text-paper">
+                <span
+                  className={`grid h-4 w-4 place-items-center rounded-full border-2 ${mode === o.value ? "border-flash" : "border-paper/40"}`}
+                  aria-hidden="true"
+                >
+                  {mode === o.value && <span className="h-2 w-2 rounded-full bg-flash" />}
+                </span>
+                {o.label}
+              </span>
+              <span className="text-[0.72rem] font-medium leading-snug text-paper/65">{o.hint}</span>
             </button>
           ))}
         </div>
-        <span className="max-w-sm text-xs text-paper/65">{MODES.find((o) => o.value === mode)?.hint}</span>
       </div>
 
-      <button
-        type="button"
-        onClick={createRoom}
-        disabled={busy}
-        className="self-start rounded-full bg-flash px-8 py-4 text-lg font-bold text-ink shadow-[0_6px_0_0_var(--color-curtain-deep)] transition-transform active:translate-y-1 active:shadow-[0_2px_0_0_var(--color-curtain-deep)] disabled:opacity-60"
-      >
-        Buat room baru
+      <button type="button" onClick={createRoom} disabled={busy} className="btn-gold min-h-14 w-full px-8 text-lg">
+        {busy ? "Menyiapkan booth…" : "Buat room baru"}
+        {!busy && (
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        )}
       </button>
       {error && (
-        <p role="alert" className="max-w-sm text-sm text-alert">
+        <p role="alert" className="-mt-3 text-sm text-alert">
           {error}
         </p>
       )}
 
-      <form onSubmit={joinRoom} className="flex max-w-sm flex-col gap-2">
-        <label htmlFor="room-code" className="text-sm text-paper/80">
-          Sudah dapat kode atau tautan dari temanmu?
+      <div className="flex items-center gap-3 text-xs font-medium text-paper/50">
+        <span className="h-px flex-1 bg-paper/15" />
+        atau masuk ke room teman
+        <span className="h-px flex-1 bg-paper/15" />
+      </div>
+
+      <form onSubmit={joinRoom} className="flex gap-2">
+        <label htmlFor="room-code" className="sr-only">
+          Kode atau tautan room
         </label>
-        <div className="flex gap-2">
-          <input
-            id="room-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="mis. k7xq2mnp4r"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            className="min-w-0 flex-1 rounded-full border-2 border-paper/40 bg-curtain-deep/60 px-5 py-3 text-paper placeholder:text-paper/40 focus:border-flash focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={busy || !normalizeRoomCode(code)}
-            className="rounded-full border-2 border-paper px-6 py-3 font-bold text-paper transition-colors hover:bg-paper hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-paper"
-          >
-            Masuk
-          </button>
-        </div>
+        <input
+          id="room-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="Tempel kode atau tautan"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded-full border-[1.5px] border-paper/25 bg-ink/40 px-5 py-3 text-base text-paper placeholder:text-paper/40 focus:border-flash focus:outline-none"
+        />
+        <button type="submit" disabled={busy || !normalizeRoomCode(code)} className="btn-ghost px-6 py-3">
+          Masuk
+        </button>
       </form>
     </div>
   );

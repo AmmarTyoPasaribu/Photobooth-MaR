@@ -109,7 +109,7 @@ export function VideoTile({
   };
 
   return (
-    <div className="relative overflow-hidden bg-ink/15" style={{ aspectRatio: aspect, ...style }}>
+    <div className="relative overflow-hidden bg-ink/40" style={{ aspectRatio: aspect, ...style }}>
       <video
         ref={ref}
         autoPlay
@@ -122,7 +122,7 @@ export function VideoTile({
       {faceEffect && <FaceOverlay effect={faceEffect} videoRef={ref} />}
 
       {!stream && (
-        <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-ink/70">
+        <div className="skeleton absolute inset-0 grid place-items-center p-4 text-center text-xs font-semibold text-paper/75 sm:text-sm">
           {emptyText}
         </div>
       )}
@@ -139,7 +139,7 @@ export function VideoTile({
 
       {quality && (
         <span
-          className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-ink/70 px-2.5 py-1 text-xs font-medium text-paper"
+          className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-ink/75 px-2.5 py-1 text-[0.68rem] font-bold text-paper backdrop-blur"
           title="Kualitas koneksi ke teman ini"
         >
           <span className={`h-2 w-2 rounded-full ${QUALITY_BADGE[quality].dot}`} aria-hidden="true" />
@@ -147,7 +147,7 @@ export function VideoTile({
         </span>
       )}
 
-      <span className="absolute bottom-2 left-2 rounded-full bg-ink/70 px-3 py-1 text-xs font-medium text-paper">
+      <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-ink/75 px-3 py-1 text-[0.68rem] font-bold text-paper backdrop-blur sm:text-xs">
         {label}
       </span>
     </div>

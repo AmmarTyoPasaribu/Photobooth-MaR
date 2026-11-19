@@ -14,9 +14,9 @@ type Props = {
 /** Pembuat GIF boomerang dari frame gerak tiap jepretan: tombol "Buat GIF", pratinjau, dan unduhan. */
 export function ClipPanel({ ready, busy, error, gifs, onBuild }: Props) {
   return (
-    <div className="flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl bg-curtain-deep/70 p-4">
+    <div className="panel flex w-full max-w-xl flex-col items-center gap-4 rounded-3xl p-4 sm:p-5">
       <div className="flex flex-col items-center gap-1 text-center">
-        <span className="text-sm font-bold text-paper/90">GIF gerak</span>
+        <span className="font-display text-2xl leading-none font-black">GIF gerak</span>
         <span className="text-xs text-paper/70">
           Animasi boomerang dari gerakan kalian di setiap jepretan, lengkap dengan bingkai, filter, teks, dan stiker.
         </span>
@@ -25,7 +25,7 @@ export function ClipPanel({ ready, busy, error, gifs, onBuild }: Props) {
         type="button"
         onClick={onBuild}
         disabled={!ready || busy}
-        className="rounded-full border-2 border-paper/50 px-6 py-2.5 text-sm font-bold transition-colors hover:bg-paper hover:text-ink disabled:opacity-40"
+        className="btn-ghost px-6 py-2.5 text-sm"
       >
         {busy ? "Membuat GIF…" : gifs.length ? "Buat ulang GIF" : "Buat GIF"}
       </button>
@@ -44,7 +44,7 @@ export function ClipPanel({ ready, busy, error, gifs, onBuild }: Props) {
               <a
                 href={g.url}
                 download={g.name}
-                className="rounded-full bg-flash px-5 py-2.5 text-sm font-bold text-ink shadow-[0_4px_0_0_var(--color-curtain-deep)]"
+                className="btn-gold px-5 py-2.5 text-sm"
               >
                 Unduh {g.label}
               </a>

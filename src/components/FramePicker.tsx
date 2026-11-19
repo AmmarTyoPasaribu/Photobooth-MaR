@@ -55,7 +55,7 @@ export function FramePicker({ people, shots, caption, value, disabled, onChange 
   }, [people, shots, caption]);
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3">
       {FRAME_LIST.map((frame) => (
         <button
           key={frame.id}
@@ -63,9 +63,10 @@ export function FramePicker({ people, shots, caption, value, disabled, onChange 
           aria-pressed={value === frame.id}
           disabled={disabled}
           onClick={() => onChange(frame.id)}
-          className="group flex flex-col items-center gap-1.5 rounded-xl border-2 border-paper/20 p-2 transition-colors hover:border-paper aria-pressed:border-flash aria-pressed:bg-flash/10 disabled:opacity-50"
+          aria-label={frame.label}
+          className="tile-option"
         >
-          <span className="grid h-24 min-w-14 place-items-center">
+          <span className="grid h-24 w-full place-items-center">
             {thumbs[frame.id] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={thumbs[frame.id]} alt="" className="max-h-24 max-w-24 shadow-md" />
@@ -73,7 +74,7 @@ export function FramePicker({ people, shots, caption, value, disabled, onChange 
               <span className="block h-20 w-14 shadow-md" style={{ backgroundColor: frame.bg }} />
             )}
           </span>
-          <span className="text-xs font-medium group-aria-pressed:font-bold group-aria-pressed:text-flash">
+          <span>
             {frame.label}
           </span>
         </button>
