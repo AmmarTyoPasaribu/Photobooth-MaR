@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Fotbar Bareng MaR">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64203f"/><stop offset="1" stop-color="#25080f"/></linearGradient>
+    <linearGradient id="emas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f0a91f"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="88" y="136" width="64" height="50" rx="16" fill="#f0a91f"/>
+  <path d="M196 170l18-44a26 26 0 0 1 24-16h40a26 26 0 0 1 24 16l18 44z" fill="#ffe08a"/>
+  <rect x="52" y="160" width="408" height="246" rx="60" fill="url(#emas)"/>
+  <path d="M404 62l13 35 35 13-35 13-13 35-13-35-35-13 35-13z" fill="#fff2c2"/>
+  <g fill="none" stroke="#1f0a12" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M92 338V230l36 56 36-56v108"/>
+    <path d="M326 238v100"/>
+    <path d="M368 338V230h24a31 31 0 0 1 0 62h-24M392 292l30 46"/>
+  </g>
+  <circle cx="256" cy="284" r="70" fill="#1f0a12"/>
+  <circle cx="256" cy="284" r="42" fill="#fff4e4"/>
+  <circle cx="240" cy="268" r="14" fill="#1f0a12"/>
+</svg>
